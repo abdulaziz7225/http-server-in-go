@@ -25,15 +25,35 @@ func getHello(w http.ResponseWriter, r *http.Request) {
 	io.WriteString(w, "Hello, HTTP!\n")
 }
 
+func loggingMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Printf("started %s %s\n", r.Method, r.URL.Path)
+
+		next.ServeHTTP(w, r)
+
+		fmt.Printf("completed %s %s\n", r.Method, r.URL.Path)
+	})
+}
+
+func headerMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-App-Version", "1.0")
+
+		next.ServeHTTP(w, r)
+	})
+}
+
 func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/", getRoot)
 	mux.HandleFunc("/hello", getHello)
 
+	handler := loggingMiddleware(headerMiddleware(mux))
+
 	ctx, cancelCtx := context.WithCancel(context.Background())
 	serverOne := &http.Server{
 		Addr:    ":3333",
-		Handler: mux,
+		Handler: handler,
 		BaseContext: func(l net.Listener) context.Context {
 			ctx = context.WithValue(ctx, keyServerAddr, l.Addr().String())
 			return ctx
@@ -41,7 +61,7 @@ func main() {
 	}
 	serverTwo := &http.Server{
 		Addr:    ":4444",
-		Handler: mux,
+		Handler: handler,
 		BaseContext: func(l net.Listener) context.Context {
 			ctx = context.WithValue(ctx, keyServerAddr, l.Addr().String())
 			return ctx
