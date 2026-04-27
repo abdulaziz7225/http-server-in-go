@@ -12,6 +12,7 @@ func NewRouter() http.Handler {
 
 	mux.HandleFunc("/", handlers.GetRoot)
 	mux.HandleFunc("/hello", handlers.GetHello)
+	mux.HandleFunc("/api/message", handlers.HandleJSON)
 
 	handler := middleware.Headers(mux)
 	handler = middleware.Logging(handler)
